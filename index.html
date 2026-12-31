@@ -6,6 +6,8 @@
 <title>下一站，記憶（橫式版）｜嘉義車站前 AR 體驗</title>
 <meta name="theme-color" content="#0b0d10">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.json">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="description" content="嘉義車站前不義遺址的現地 AR 敘事體驗《下一站，記憶》">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -607,6 +609,18 @@
     .cover-eyebrow{font-size:11px;margin-bottom:8px;} .cover-steps{font-size:12px;} .cover-ethics{font-size:11.5px;} .startbtn{padding:13px 32px;} }
   /* 平板或電腦這種比較高的橫向畫面 */
   @media (min-height:700px){ .line{font-size:clamp(18px,1.7vw,24px);} .cover p{font-size:15px;} }
+  /* 全螢幕 */
+  html,body{background:#0b0d10;}
+  .fs-btn{position:absolute;z-index:10;top:calc(18px + env(safe-area-inset-top,0px));left:calc(max(18px,env(safe-area-inset-left,0px)) + 196px);
+    font-family:'Noto Sans TC',sans-serif;font-size:12px;letter-spacing:.05em;background:rgba(20,24,29,.6);color:var(--ink-dim);
+    border:1px solid rgba(233,226,210,.25);padding:9px 12px;border-radius:2px;cursor:pointer;}
+  :fullscreen .fs-btn, :-webkit-full-screen .fs-btn{display:none;}
+  .fs-btn{top:calc(62px + env(safe-area-inset-top,0px));left:calc(max(18px,env(safe-area-inset-left,0px)) + 96px);}
+  .snd-btn{position:absolute;z-index:10;top:calc(62px + env(safe-area-inset-top,0px));left:max(18px,env(safe-area-inset-left,0px));
+    font-family:'Noto Sans TC',sans-serif;font-size:12px;letter-spacing:.05em;background:rgba(20,24,29,.6);color:var(--ink-dim);
+    border:1px solid rgba(233,226,210,.25);padding:9px 12px;border-radius:2px;cursor:pointer;}
+  .dev-tag{position:absolute;z-index:11;left:max(10px,env(safe-area-inset-left,0px));bottom:calc(8px + env(safe-area-inset-bottom,0px));
+    font-family:'Noto Sans TC',sans-serif;font-size:11px;color:#9fe0c8;background:rgba(0,0,0,.7);padding:4px 8px;border:1px dashed #9fe0c8;pointer-events:none;}
 </style>
 </head>
 <body>
@@ -668,6 +682,9 @@
 
     <button class="back-btn" id="backBtn" aria-label="上一頁">← 上一頁</button>
     <button class="cam-btn" id="camBtn" aria-pressed="false" hidden>相機</button>
+    <button class="fs-btn" id="fsBtn" hidden>全螢幕</button>
+    <button class="snd-btn" id="sndBtn" hidden>聲音：開</button>
+    <div class="dev-tag" id="devTag" hidden></div>
 
     <div class="clicklayer" id="clicklayer"></div>
 
@@ -710,9 +727,14 @@
 
 <div class="rot-hint"><div class="rot-ico"></div><p>請把手機轉成橫的使用。</p></div>
 <script src="config.js"></script>
+<script src="edit.js"></script>
+<script src="story.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script>
 (function(){
+const EDIT = window.NSM_EDIT || {};
+const STORY = window.NSM_STORY;
+const EV=(path,def)=>{ let o=EDIT; for(const k of path.split('.')){ if(o==null) return def; o=o[k]; } return (o===undefined||o===null)?def:o; };
 
 /* ============ SVG ASSETS (generic / abstract, not likenesses) ============ */
 /* 嘉義車站立面線稿（作者：MAX_SKI0，IG／Threads），以遮罩套用各時期主題色 */
@@ -727,7 +749,7 @@ const GHOST_SVG = `
 </svg>`;
 
 /* per-era palette */
-const THEMES = {
+const THEMES = Object.assign({
   modern:  {sky:['#1b2027','#0b0d10'], station:'#c9c2ac', ghostColor:'#c9c2ac'},
   crack:   {sky:['#20222a','#0b0d10'], station:'#8f8a78', ghostColor:'#8f8a78'},
   chenfz:  {sky:['#241a16','#0b0d10'], station:'#efe6d3', ghostColor:'#e8ccb8'},
@@ -738,7 +760,32 @@ const THEMES = {
   memorial:{sky:['#141d18','#0b0d10'], station:'#e9e2d2', ghostColor:'#e9e2d2'},
   present: {sky:['#1c222c','#0b0d10'], station:'#c9c2ac', ghostColor:'#c9c2ac'},
   final:   {sky:['#12161b','#0b0d10'], station:'#efe6d3', ghostColor:'#efe6d3'}
-};
+}, EDIT.colors||{});
+
+(function(){
+  const L=k=>EV('look.'+k,null), A=k=>EV('anim.'+k,null), css=[];
+  const add=(cond,rule)=>{ if(cond!==null&&cond!==undefined) css.push(rule); };
+  add(L('stationOpacity'), `.station{opacity:${L('stationOpacity')}!important;}`);
+  add(L('stationOpacityCamera'), `body.camera-on .station{opacity:${L('stationOpacityCamera')}!important;}`);
+  add(L('skyOpacityCamera'), `body.camera-on .sky{opacity:${L('skyOpacityCamera')}!important;}`);
+  add(L('photoOpacityCamera'), `body.camera-on .photo-bg.show{opacity:${L('photoOpacityCamera')}!important;}`);
+  add(L('ghostHeightVh'), `.ghost{height:${L('ghostHeightVh')}vh!important;}`);
+  add(L('ghostMaxHeightPx'), `.ghost{max-height:${L('ghostMaxHeightPx')}px!important;}`);
+  add(L('ghostOpacity'), `.ghost.show{opacity:${L('ghostOpacity')}!important;}`);
+  add(L('ghostGlowPx'), `body.camera-on .gw img{filter:drop-shadow(0 0 1px rgba(239,230,211,.85)) drop-shadow(0 0 ${L('ghostGlowPx')}px rgba(239,230,211,${EV('look.ghostGlowStrength',.3)}))!important;}`);
+  add(L('textScale'), `.textbox,.choices{zoom:${L('textScale')};}`);
+  add(L('textPanelDarkness'), `.scrim{opacity:${L('textPanelDarkness')}!important;}`);
+  add(L('grain'), `.grain{opacity:${L('grain')}!important;}`);
+  add(L('vignette'), `.vignette{opacity:${L('vignette')}!important;}`);
+  if (L('fog')===false) css.push('.fog{display:none!important;}');
+  add(A('ghostAppearSeconds'), `.ghost.materialize .gw img{animation-duration:${A('ghostAppearSeconds')}s!important;}`);
+  add(A('ghostVanishSeconds'), `.ghost.dissolve .gw img{animation-duration:${A('ghostVanishSeconds')}s!important;}`);
+  if (A('ghostBreatheSeconds')!==null||A('ghostSwaySeconds')!==null) css.push(`.gw{animation-duration:${A('ghostBreatheSeconds')||6}s, ${A('ghostSwaySeconds')||11}s!important;}`);
+  add(A('ghostGlitchSeconds'), `.gw img{animation-duration:${A('ghostGlitchSeconds')}s;}`);
+  if (A('ghostGlitchSeconds')===0) css.push('.gw img{animation:none!important;}');
+  add(EV('extraCSS',null), EV('extraCSS',''));
+  if (css.length){ const st=document.createElement('style'); st.id='edit-css'; st.textContent=css.join('\n'); document.head.appendChild(st); }
+})();
 
 function applyTheme(key){
   const t = THEMES[key] || THEMES.modern;
@@ -767,121 +814,9 @@ function applyPhotoBg(key){
 
 /* ============ SCRIPT DATA ============ */
 /* type: 'dir' (stage direction), 'sfx', 'say' (dialogue), 'choice' */
-const ACTS = [
-{ id:'prologue', eyebrow:'序章', title:'現在的嘉義火車站', time:'00:00', theme:'modern', ghost:false,
-  beats:[
-    {type:'dir', text:'體驗者站在嘉義火車站前廣場。四周是現代的車站、旅客、車輛與日常聲音。'},
-    {type:'dir', text:'手機或 AR 裝置啟動。畫面中出現一些微弱的雜訊，現代空間開始出現短暫的「殘影」。'},
-    {type:'sfx', text:'遠方傳來老式火車進站的聲音。火車聲・腳步聲・風吹過廣場的聲音。'},
-    {type:'dir', text:'遠處，一名身穿舊式鐵路制服的老站員慢慢出現。他的身體有些透明，像是與現在的空間重疊。', ghostIn:true},
-    {type:'say', speaker:'老站員', text:'你......也是來搭車的嗎？'},
-    {type:'say', speaker:'老站員', text:'奇怪。'},
-    {type:'say', speaker:'老站員', text:'過了這麼多年，這裡還是每天都有人來，也每天都有人離開。'},
-    {type:'say', speaker:'老站員', text:'可是，你知道嗎？這座車站，記得的事情，比你想像得還多。'},
-    {type:'dir', text:'車站外觀快速閃過不同年代的影像。1933年的車站、舊式列車、過去的旅客。畫面又迅速恢復現代。', flash:true},
-    {type:'say', speaker:'老站員', text:'你想看看嗎？'},
-    {type:'choice', prompt:'跟著老站員', options:[{label:'跟著老站員', next:0}]}
-  ]},
-{ id:'ch1', eyebrow:'第一章', title:'他們沒有離開', time:'02:00', theme:'crack', ghost:true,
-  beats:[
-    {type:'dir', text:'體驗者跟隨老站員走向站前廣場。現代環境逐漸出現 1947 年的殘影。'},
-    {type:'dir', text:'人群、軍車、舊式衣著、遠處的火車。但所有影像都不是完整重現，而像是「記憶片段」。畫面忽明忽暗，聲音開始重疊。'},
-    {type:'sfx', text:'有人說話，有人呼喊，有火車經過——最後所有聲音突然停止。整座廣場變得安靜。'},
-    {type:'say', speaker:'老站員', text:'別怕。'},
-    {type:'say', speaker:'老站員', text:'他們不是來找你的。只是......他們一直沒有離開。'},
-    {type:'dir', text:'遠處出現第一道人影。一名男子站在廣場另一端，手中舉著一面白旗。老站員沒有再說話，向後退一步。第一位幽靈走近。'}
-  ]},
-{ id:'ch2', eyebrow:'第二章', title:'白旗', time:'04:00', theme:'chenfz', ghost:true,
-  beats:[
-    {type:'dir', text:'陳復志站在體驗者面前。周圍逐漸浮現當年的場景：一群人準備出發，車上插著白旗，白旗上寫著「和平使」。畫面定格，所有人都靜止，只有陳復志還在動。', ghostIn:true},
-    {type:'say', speaker:'陳復志', text:'你知道我們那天要去哪裡嗎？'},
-    {type:'say', speaker:'陳復志', text:'不是去打仗。不是去搶奪什麼。我們帶著白旗，只是想去談判。'},
-    {type:'dir', text:'白旗慢慢飄動。遠處出現通往水上機場的道路。'},
-    {type:'say', speaker:'陳復志', text:'那時候，我們相信，只要願意坐下來談......事情也許就能停下來。'},
-    {type:'say', speaker:'陳復志', text:'可是，有些事情，不是你願意談，就一定能談成。'},
-    {type:'dir', text:'畫面突然暗下。', flash:true},
-    {type:'choice', prompt:'螢幕出現兩個選項', options:[
-      {label:'我會去。', next:0},
-      {label:'我不會去。', next:0}
-    ]},
-    {type:'say', speaker:'陳復志', text:'我那時候......也不知道結果。'},
-    {type:'dir', text:'白旗慢慢落下，陳復志的身影開始變透明。他最後看向嘉義火車站。'},
-    {type:'say', speaker:'陳復志', text:'你記得的話......就不要只記得，我是怎麼離開的。'},
-    {type:'dir', text:'陳復志消失。廣場恢復原狀。老站員重新出現。', ghostOut:true},
-    {type:'say', speaker:'老站員', text:'你還有一個人要見。'}
-  ]},
-{ id:'ch3', eyebrow:'第三章', title:'回家的車票', time:'06:00', theme:'panmz', ghost:true,
-  beats:[
-    {type:'dir', text:'站前廣場。潘木枝提著醫師包，站在廣場一側。', ghostIn:true, anim:'plaza'},
-    {type:'dir', text:'一位老人、一名孩子、一名普通市民依序走向他。他替老人拉好外套，摸摸孩子的頭，把藥包交給市民。空間裡充滿生活感。', anim:'arrive'},
-    {type:'say', speaker:'潘木枝', text:'你知道我以前是做什麼的嗎？我是醫生。'},
-    {type:'say', speaker:'潘木枝', text:'每天看病、救人。有人沒錢，我也照樣替他看。'},
-    {type:'dir', text:'病人們向他道謝，一一轉身，穿過廣場走遠。有人回頭揮手，身影慢慢融進人群。廣場上只剩下他一個人。', anim:'depart'},
-    {type:'say', speaker:'潘木枝', text:'以前，我常常在這裡送病人離開，也看過很多人趕著搭火車回家。'},
-    {type:'say', speaker:'潘木枝', text:'所以我一直以為......車站，是送人回家的地方。'},
-    {type:'sfx', text:'遠處傳來火車進站聲。'},
-    {type:'dir', text:'潘木枝看著體驗者，從醫師包裡拿出一張車票。', anim:'ticket'},
-    {type:'say', speaker:'潘木枝', text:'可是後來才知道......有些人從這裡出發，卻再也沒有回家。'},
-    {type:'dir', text:'廣場與病人的身影逐漸消失，只剩下那張車票。車票慢慢漂浮到體驗者面前，目的地是「家」，然後兩個字慢慢消失。', anim:'homefade'},
-    {type:'say', speaker:'潘木枝', text:'人走了。但是一座城市，不能假裝什麼都沒有發生。'},
-    {type:'dir', text:'他的身影消失。車票落下。', ghostOut:true, anim:'drop'}
-  ]},
-{ id:'ch4', eyebrow:'第四章', title:'一座被畫下來的城市', time:'08:00', theme:'chencb', ghost:true,
-  beats:[
-    {type:'dir', text:'廣場重新出現。一名男子站在遠方，手裡拿著畫筆。陳澄波慢慢走近。', ghostIn:true},
-    {type:'say', speaker:'陳澄波', text:'你看。這是我熟悉的城市。'},
-    {type:'dir', text:'眼前的嘉義逐漸轉變。街道、樹木、建築、車站，慢慢變成繪畫。城市被一筆一筆描繪出來。'},
-    {type:'say', speaker:'陳澄波', text:'我畫過嘉義。畫過街道。畫過房子。也畫過每天經過這裡的人。'},
-    {type:'say', speaker:'陳澄波', text:'我一直以為......只要把它畫下來，它就會一直存在。'},
-    {type:'dir', text:'畫面開始失去顏色。城市逐漸變成灰白。街上的人消失，只剩下嘉義火車站。'},
-    {type:'say', speaker:'陳澄波', text:'可是有些事情......比一幅畫，更難留下。也更不能忘記。'},
-    {type:'dir', text:'陳澄波放下畫筆。畫面中的車站突然出現一道裂縫。三位幽靈的聲音，在空間裡同時響起。', flash:true},
-    {type:'say', speaker:'陳復志的聲音', text:'我們帶著白旗。'},
-    {type:'say', speaker:'潘木枝的聲音', text:'有些人，再也沒有回家。'},
-    {type:'say', speaker:'陳澄波的聲音', text:'有些事情，不能被忘記。'},
-    {type:'dir', text:'畫面完全黑暗。', ghostOut:true}
-  ]},
-{ id:'ch5a', eyebrow:'第五章 · 第一幕', title:'1933', time:'10:00', theme:'y1933', ghost:true,
-  beats:[
-    {type:'say', speaker:'老站員（畫外音）', text:'你現在看到的，真的只是過去嗎？', ghostIn:true},
-    {type:'dir', text:'一束光出現。嘉義火車站重新出現，恢復成日治時期的樣貌。旅客進出，火車進站，車站前充滿人群。'},
-    {type:'dir', text:'縱貫線的列車南來北往，阿里山林業鐵路的路線從車站延伸而出，糖業鐵路的路線也逐漸出現——三條不同方向的鐵路，最後匯聚於嘉義。'},
-    {type:'say', speaker:'老站員（旁白）', text:'1933年。這座車站迎接了無數旅客。'},
-    {type:'say', speaker:'老站員（旁白）', text:'有人往城市去，有人往山裡去。有人為了工作，有人為了生活，也有人只是想看看遠方。'},
-    {type:'say', speaker:'老站員（旁白）', text:'那時候，誰也不知道......同一個地方，未來會留下另一種記憶。'}
-  ]},
-{ id:'ch5b', eyebrow:'第五章 · 第二幕', title:'1947', time:'11:00', theme:'y1947', ghost:true,
-  beats:[
-    {type:'dir', text:'畫面突然停止。色彩消失，所有旅客消失，只剩空曠的廣場。火車聲停止。'},
-    {type:'dir', text:'三位幽靈再次出現，站在不同的位置——陳復志手中的白旗、潘木枝手中的車票、陳澄波手中的畫筆。三人彼此沒有說話，只是看向現在的體驗者。', ghostIn:true},
-    {type:'say', speaker:'老站員（畫外音）', text:'1947。'},
-    {type:'dir', text:'廣場上，十六個名字一一浮現。同一個地方，三個日子：3 月 18 日、3 月 23 日、3 月 25 日。', fx:'names'},
-    {type:'say', speaker:'老站員（畫外音）', text:'這裡發生了一些事情。而有些人的生命，就停在了這裡。'}
-  ]},
-{ id:'ch5c', eyebrow:'第五章 · 第三幕', title:'紀念', time:'12:00', theme:'memorial', ghost:true,
-  beats:[
-    {type:'dir', text:'廣場開始出現植物。一株、兩株，慢慢延伸。空間從黑白逐漸恢復色彩。三位幽靈逐漸往後退，植物覆蓋過他們的身影。', ghostIn:true},
-    {type:'say', speaker:'老站員', text:'時間沒有辦法把發生過的事情消除。所以人們開始想辦法記住。'},
-    {type:'say', speaker:'老站員', text:'記住名字。記住地方。也記住，為什麼這裡值得被記住。'},
-    {type:'dir', text:'畫面出現：「不義遺址」', flash:true, ghostOut:true}
-  ]},
-{ id:'ch6', eyebrow:'第六章', title:'現在', time:'13:00', theme:'present', ghost:true,
-  beats:[
-    {type:'dir', text:'所有歷史影像快速倒退。1947 → 紀念 → 1990年代 → 現代。最後回到體驗者眼前的嘉義火車站。'},
-    {type:'dir', text:'現代旅客重新出現，火車進站，人群走動。有人拖著行李，有人拍照，有人匆忙趕車。世界重新恢復日常。'},
-    {type:'dir', text:'三位幽靈站在遠處。他們已經不再是黑白的，而是淡淡透明的身影。老站員站在體驗者身旁。', ghostIn:true},
-    {type:'say', speaker:'老站員', text:'你看。車站還在。人也還在來。每天都有人離開，也每天都有人回來。'},
-    {type:'say', speaker:'老站員', text:'只是現在的你......知道他們曾經在這裡。'}
-  ]}
-];
+const ACTS = STORY.acts;
 
-const FINAL_OPTIONS = [
-  {key:'A', label:'歷史', flavor:'地圖與檔案不會自己說話，是被記得的人替它們開口。'},
-  {key:'B', label:'人物', flavor:'車站記得很多臉孔，但名字要靠人一代一代傳下去。'},
-  {key:'C', label:'城市', flavor:'一座城市的樣子，是許多人走過、留下痕跡拼出來的。'},
-  {key:'D', label:'記憶', flavor:'記憶，是我們仍然可以選擇背負的重量。'},
-  {key:'E', label:'未來', flavor:'未來會是什麼樣子，取決於現在的你，記得什麼。'}
-];
+const FINAL_OPTIONS = STORY.finalOptions;
 
 /* ============ 研究紀錄：選擇與各段停留時間 ============ */
 const LOG = (function(){
@@ -934,6 +869,7 @@ function setPlatform(state){
 }
 
 /* ============ 精緻化動畫：粒子、場景、人物 ============ */
+const DEV = (()=>{ try{ return new URLSearchParams(location.search).has('dev'); }catch(e){ return false; } })();
 const REDUCED = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
 const sceneEl = document.getElementById('scene');
 const frontEl = document.getElementById('sceneFront');
@@ -963,7 +899,7 @@ const FX = (function(){
   function amb(){ const m=MODES[mode], s=m.size; return {x:Math.random()*W,y:Math.random()*H,vx:(Math.random()-.5)*.15,vy:m.vy*(.5+Math.random()),
     r:s[0]+Math.random()*(s[1]-s[0]),a:m.a*(.4+Math.random()*.6),col:m.col||PAINT[Math.random()*PAINT.length|0],ph:Math.random()*6.28,amb:true}; }
   function setMode(m){ mode=MODES[m]?m:'dust'; frozen=(mode==='still');
-    const n=REDUCED?Math.round(MODES[mode].n/3):MODES[mode].n; parts=parts.filter(p=>!p.amb); for(let i=0;i<n;i++) parts.push(amb()); }
+    const n=Math.round((REDUCED?MODES[mode].n/3:MODES[mode].n)*EV('look.particles',1)); parts=parts.filter(p=>!p.amb); for(let i=0;i<n;i++) parts.push(amb()); }
   function burst(rect,opt){ opt=opt||{}; if(REDUCED||INSTANT||!rect||!W) return; const n=opt.count||70, col=opt.col||[233,226,210];
     for(let i=0;i<n;i++){ const x=rect.left+Math.random()*rect.width, y=rect.top+rect.height*(.08+Math.random()*.88);
       if(opt.inward){ const a=Math.random()*6.28, d=70+Math.random()*170; parts.push({x:x+Math.cos(a)*d,y:y+Math.sin(a)*d,tx:x,ty:y,r:.8+Math.random()*1.8,a:.85,col,life:55+Math.random()*45,t:0,inward:true}); }
@@ -1184,7 +1120,7 @@ const SCENE = (function(){
     year1947(){ add('<div class="fx-year once">1947</div>'); },
     /* 十六位受難者（資料來源：促轉會，2022b；見論文表 3-3） */
     names(){ const G=[['1947.3.18',['陳復志']],['1947.3.23',['盧鎰','蘇憲章','施珠文','林登科','黃水樹','吳溪水','陳陣','陳容貌','蔡金爝','陳庚辛','薛皆得']],['1947.3.25',['陳澄波','潘木枝','柯麟','盧鈵欽']]];
-      let k=0; const html=G.map(([d,ns],gi)=>`<div class="nd"><b style="animation-delay:${(gi*1.6+k*.18).toFixed(2)}s">${d}</b>${ns.map(n=>`<span style="animation-delay:${(gi*1.6+(k++)*.32+.4).toFixed(2)}s">${n}</span>`).join('')}</div>`).join('');
+      let k=0; const html=G.map(([d,ns],gi)=>`<div class="nd"><b style="animation-delay:${(gi*EV('anim.namesDateGap',1.6)+k*.18).toFixed(2)}s">${d}</b>${ns.map(n=>`<span style="animation-delay:${(gi*EV('anim.namesDateGap',1.6)+(k++)*EV('anim.namesNameGap',.32)+.4).toFixed(2)}s">${n}</span>`).join('')}</div>`).join('');
       sceneEl.querySelectorAll('.fx-year').forEach(e=>e.style.opacity='.25');
       add(`<div class="fx-names once" role="list" aria-label="嘉義車站前公開槍決受難者">${html}</div>`,true); },
     grow(){ add('<div class="fx-greenwash once"></div>'); const {s,W,H}=svgLayer('fx-vines',true); const n=W<600?7:11;
@@ -1201,8 +1137,8 @@ const SCENE = (function(){
       const bg=ov.querySelector('.fx-rw-bg'), lab=ov.querySelector('.fx-rw-label');
       const seq=[['1947',null,''],['紀念',null,''],['1990s',null,''],['現代',null,'']];
       seq.forEach((q,i)=>later(()=>{ lab.textContent=q[0]; lab.classList.remove('flip'); void lab.offsetWidth; lab.classList.add('flip');
-        if(q[1]){ bg.style.backgroundImage=`url('${q[1]}')`; bg.style.filter=q[2]; bg.style.opacity=1; } else bg.style.opacity=.2; }, i*800));
-      later(()=>ov.classList.add('out'), seq.length*800+500); later(()=>ov.remove(), seq.length*800+2000); },
+        if(q[1]){ bg.style.backgroundImage=`url('${q[1]}')`; bg.style.filter=q[2]; bg.style.opacity=1; } else bg.style.opacity=.2; }, i*EV('anim.rewindStepMs',800)));
+      const RW=EV('anim.rewindStepMs',800); later(()=>ov.classList.add('out'), seq.length*RW+500); later(()=>ov.remove(), seq.length*RW+2000); },
     crowd(){ const box=add('<div class="fx-crowd"></div>'); const kinds=['adult','adult','elder','child','adult','adult','adult','adult','child'];
       kinds.forEach((k,i)=>{ const w=document.createElement('div'); w.className='walker'+(i%3===1?' rev':''); const h=(k==='child'?9:14)+Math.random()*5;
         w.style.cssText=`height:${h}vh;width:${(h*.3).toFixed(1)}vh;bottom:${9+Math.random()*4}%;animation-duration:${(16+Math.random()*16).toFixed(1)}s;animation-delay:${(-Math.random()*30).toFixed(1)}s`;
@@ -1217,17 +1153,49 @@ const SCENE = (function(){
 })();
 
 /* 每一拍對應的動畫（以章節內的順序編號） */
-const FX_MAP = {
-  prologue:{1:'static',2:'trainlight',8:'timeslip'},
-  ch1:{0:'fragments',1:'flicker',2:'freeze',5:'flagfigure'},
-  ch2:{0:'flagscene',3:'road',6:'dark',9:'flagfall'},
-  ch4:{1:'paint',5:'desat',7:'crack',8:'voice1',9:'voice2',10:'voice3',11:'blackout'},
-  ch5a:{1:'lightbeam',2:'rails3'},
-  ch5b:{0:'stopall',2:'year1947'},
-  ch5c:{0:'grow',3:'sitetitle'},
-  ch6:{0:'rewind',1:'crowd'}
-};
+const FX_MAP = STORY.fxMap || {};
 ACTS.forEach(a=>{ const m=FX_MAP[a.id]; if(m) Object.keys(m).forEach(k=>{ if(a.beats[k]) a.beats[k].fx=m[k]; }); });
+
+
+/* ============ 音效（Web Audio；音量在 iPhone 也有效） ============ */
+const AUDIO = (function(){
+  const S = EDIT.sound || {};
+  const FOLDER = S.folder || 'sounds/';
+  const FADE = S.fadeSeconds==null ? 1.2 : S.fadeSeconds;
+  let ctx=null, master=null, muted=false, bgm=null, bgmFile='', live=[];
+  try{ muted = localStorage.getItem('nsm_mute')==='1'; }catch(e){}
+  const url=f=>/^(https?:|\/|\.\/|\.\.\/)/.test(f)?f:FOLDER+f;
+  function ac(){ if(ctx) return ctx; const C=window.AudioContext||window.webkitAudioContext; if(!C) return null;
+    ctx=new C(); master=ctx.createGain(); master.gain.value=muted?0:(S.masterVolume==null?1:S.masterVolume); master.connect(ctx.destination); return ctx; }
+  const cache={};
+  function load(f){ if(!f) return Promise.resolve(null); const c=ac(); if(!c) return Promise.resolve(null);
+    if(!cache[f]) cache[f]=fetch(url(f)).then(r=>{ if(!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+      .then(b=>new Promise((res,rej)=>c.decodeAudioData(b,res,rej))).catch(()=>{ if(DEV) console.warn('找不到音檔或無法播放：'+url(f)); return null; });
+    return cache[f]; }
+  function play(f,o){ o=o||{}; const c=ac(); if(!c||!f) return null; const h={f,stop(){ h.dead=true; }};
+    const vol=o.volume==null?1:o.volume, fin=o.fadeIn||0, delay=o.delay||0;
+    load(f).then(buf=>{ if(!buf||h.dead) return; const src=c.createBufferSource(); src.buffer=buf; src.loop=!!o.loop;
+      const g=c.createGain(); const t=c.currentTime+delay; g.gain.setValueAtTime(fin?0.0001:vol,t); if(fin) g.gain.linearRampToValueAtTime(vol,t+fin);
+      src.connect(g); g.connect(master); src.start(t); h.src=src; h.g=g;
+      h.stop=(fade)=>{ h.dead=true; const n=c.currentTime, fd=fade||0; try{ g.gain.cancelScheduledValues(n); g.gain.setValueAtTime(g.gain.value,n); g.gain.linearRampToValueAtTime(0.0001,n+fd+.01); src.stop(n+fd+.05);}catch(e){} };
+      src.onended=()=>{ live=live.filter(x=>x!==h); }; });
+    return h; }
+  const norm=sp=> !sp ? null : (typeof sp==='string' ? {file:sp} : sp);
+  function setBgm(sp){ sp=norm(sp); const f=sp?sp.file:''; if(f===bgmFile) return; bgmFile=f;
+    if(bgm){ bgm.stop(FADE); bgm=null; } if(!f) return;
+    bgm=play(f,{loop:sp.loop!==false, volume:sp.volume==null?(S.bgmVolume==null?.5:S.bgmVolume):sp.volume, fadeIn:FADE}); }
+  function sfx(sp){ (Array.isArray(sp)?sp:[sp]).map(norm).filter(Boolean).forEach(o=>{
+      const h=play(o.file,{volume:o.volume==null?(S.sfxVolume==null?.9:S.sfxVolume):o.volume, delay:o.delay||0, loop:!!o.loop}); if(h) live.push(h); }); }
+  function stopSfx(){ live.forEach(h=>h.stop(.15)); live=[]; }
+  function preload(list){ list.map(norm).filter(Boolean).forEach(o=>load(o.file)); }
+  function unlock(){ const c=ac(); if(!c) return; if(c.state==='suspended') c.resume();
+    const b=c.createBuffer(1,1,22050), s=c.createBufferSource(); s.buffer=b; s.connect(c.destination); s.start(0); }
+  function setMuted(m){ muted=m; try{ localStorage.setItem('nsm_mute',m?'1':'0'); }catch(e){} if(master) master.gain.value=m?0:(S.masterVolume==null?1:S.masterVolume); }
+  return { setBgm, sfx, stopSfx, preload, unlock, setMuted, muted:()=>muted, enabled:()=>S.enabled!==false };
+})();
+function bgmAt(ai, bi){ const act=ACTS[ai]; if(!act) return null; let b=act.bgm||null;
+  for(let i=0;i<=bi&&i<act.beats.length;i++){ if(act.beats[i].bgm!==undefined) b=act.beats[i].bgm; } return b; }
+function preloadAct(act){ if(!act) return; const L=[act.bgm]; act.beats.forEach(b=>{ if(b.bgm) L.push(b.bgm); if(b.sound) (Array.isArray(b.sound)?b.sound:[b.sound]).forEach(x=>L.push(x)); }); AUDIO.preload(L.filter(Boolean)); }
 
 /* 對白打字效果 */
 let typing=null;
@@ -1286,6 +1254,22 @@ const CAM = (function(){
   return { start, stop, on:()=>!!stream, sync };
 })();
 let wakeLock=null;
+/* 全螢幕＋鎖定方向（Android Chrome／Samsung 支援；iPhone Safari 不支援，請用「加入主畫面」） */
+const FS_ORI='landscape';
+function fsSupported(){ const e=document.documentElement; return !!(e.requestFullscreen||e.webkitRequestFullscreen); }
+function isFs(){ return !!(document.fullscreenElement||document.webkitFullscreenElement); }
+function goFullscreen(){
+  const e=document.documentElement; let p=null;
+  try{ p = e.requestFullscreen ? e.requestFullscreen({navigationUI:'hide'}) : (e.webkitRequestFullscreen ? e.webkitRequestFullscreen() : null); }catch(err){}
+  Promise.resolve(p).then(()=>{ try{ screen.orientation && screen.orientation.lock && screen.orientation.lock(FS_ORI).catch(()=>{}); }catch(err){} }).catch(()=>{});
+}
+function syncFsBtn(){ const b=document.getElementById('fsBtn'); if(b) b.hidden = !fsSupported() || isFs() || document.getElementById('cover').style.display!=='none'; }
+document.addEventListener('fullscreenchange', syncFsBtn); document.addEventListener('webkitfullscreenchange', syncFsBtn);
+document.getElementById('fsBtn').addEventListener('click', e=>{ e.stopPropagation(); goFullscreen(); });
+(function(){ const b=document.getElementById('sndBtn'); const sync=()=>{ b.textContent='聲音：'+(AUDIO.muted()?'關':'開'); b.setAttribute('aria-pressed',String(!AUDIO.muted())); };
+  b.addEventListener('click',e=>{ e.stopPropagation(); AUDIO.unlock(); AUDIO.setMuted(!AUDIO.muted()); sync(); }); sync();
+  window.__showSnd=()=>{ b.hidden = !AUDIO.enabled() || EV('sound.showButton',true)===false; };
+  if (DEV) document.getElementById('devTag').hidden=false; })();
 async function keepAwake(){ try{ wakeLock = await navigator.wakeLock.request('screen'); }catch(e){} }
 document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible') keepAwake(); });
 
@@ -1357,7 +1341,7 @@ function positionGhost(){
 function showBoard(act){
   document.getElementById('boardEyebrow').textContent = act.eyebrow;
   document.getElementById('boardTime').textContent = act.time;
-  document.getElementById('boardTitle').innerHTML = [...act.title].map((ch,i)=>`<span class="flap" style="animation-delay:${i*70}ms">${ch===' '?'&nbsp;':ch}</span>`).join('');
+  document.getElementById('boardTitle').innerHTML = [...act.title].map((ch,i)=>`<span class="flap" style="animation-delay:${i*EV('anim.boardLetterMs',70)}ms">${ch===' '?'&nbsp;':ch}</span>`).join('');
   document.getElementById('boardTime').textContent = act.time + '　發車';
   stationCardFor(act);
   boardEl.scrollTop = 0;
@@ -1371,6 +1355,8 @@ function renderBeat(){
   choicesEl.classList.remove('show');
   choicesEl.innerHTML = '';
   finishTyping();
+  if (AUDIO.enabled()){ AUDIO.stopSfx(); AUDIO.setBgm(bgmAt(actIdx, beatIdx)); if (beat.sound) AUDIO.sfx(beat.sound); preloadAct(ACTS[actIdx+1]); }
+  if (DEV){ const t=document.getElementById('devTag'); if(t) t.textContent = `${act.id} ・第 ${beatIdx+1} 句（${beat.type}）`+(beat.fx?`・動畫 ${beat.fx}`:'')+(beat.sound?'・有音效':''); }
 
   if (beat.ghostIn){ ghostEl.classList.add('show'); positionGhost(); ghostEnter(); }
   if (beat.ghostOut){ ghostLeave(); ghostEl.classList.remove('show'); }
@@ -1378,24 +1364,24 @@ function renderBeat(){
   if (beat.fx){ SCENE.fx(beat.fx); }
   markSpeaker(beat);
   if (beat.flash){
-    flashEl.style.transition='none'; flashEl.style.opacity='0.9';
-    requestAnimationFrame(()=>{ flashEl.style.transition='opacity .6s ease'; flashEl.style.opacity='0'; });
+    flashEl.style.transition='none'; flashEl.style.opacity=String(EV('anim.flashStrength',.9));
+    requestAnimationFrame(()=>{ flashEl.style.transition='opacity '+EV('anim.flashSeconds',.6)+'s ease'; flashEl.style.opacity='0'; });
   }
 
   if (beat.type === 'say'){
     speakerEl.textContent = beat.speaker;
     lineEl.className = 'line';
-    typeLine(beat.text, 42);
+    typeLine(beat.text, EV('text.saySpeed',42));
     hintEl.style.display = 'block';
   } else if (beat.type === 'dir'){
     speakerEl.textContent = '';
     lineEl.className = 'line direction';
-    typeLine(beat.text, 20);
+    typeLine(beat.text, EV('text.dirSpeed',20));
     hintEl.style.display = 'block';
   } else if (beat.type === 'sfx'){
     speakerEl.textContent = '音效';
     lineEl.className = 'line sfx';
-    typeLine(beat.text, 24);
+    typeLine(beat.text, EV('text.sfxSpeed',24));
     hintEl.style.display = 'block';
   } else if (beat.type === 'choice'){
     speakerEl.textContent = '';
@@ -1413,17 +1399,7 @@ function renderBeat(){
 }
 
 /* 三位歷史人物的真實肖像（使用者提供），取代抽象剪影 */
-const PORTRAIT_MAP = {
-  prologue: { src:'img/stationmaster.png', alt:'老站員', illustration:true },
-  ch1:      { src:'img/stationmaster.png', alt:'老站員', illustration:true },
-  ch5a:     { src:'img/stationmaster.png', alt:'老站員', illustration:true },
-  ch5b:     { group:true },
-  ch5c:     { group:true },
-  ch6:      { group:true, far:true },
-  ch2: { src:'img/chen-fuzhi.png', alt:'陳復志', illustration:true },
-  ch3: { src:'img/pan-muzhi.png', alt:'潘木枝', illustration:true },
-  ch4: { src:'img/chen-chengpo.png', alt:'陳澄波', illustration:true },
-};
+const PORTRAIT_MAP = STORY.people;
 const TRIO = ['ch2','ch3','ch4'].map(k=>PORTRAIT_MAP[k]);
 
 function renderGhost(key){
@@ -1559,6 +1535,7 @@ document.addEventListener('keydown', (e)=>{
 const finaleEl = document.getElementById('finale');
 function showFinale(){
   stageEl.style.display = 'none';
+  if (AUDIO.enabled()){ AUDIO.stopSfx(); AUDIO.setBgm(EV('sound.finaleBgm',null)); }
   applyThemeGlobal('final');
   speakerEl.textContent=''; lineEl.textContent='';
   // Build choice screen inline in finale first (question), then ticket after pick.
@@ -1627,11 +1604,13 @@ function buildFog(){
 
 /* ============ BOOT ============ */
 document.getElementById('startBtn').addEventListener('click', async ()=>{
+  goFullscreen(); AUDIO.unlock(); preloadAct(ACTS[0]);
   const sb=document.getElementById('startBtn'); if(sb.disabled) return; sb.disabled=true;
   const msg=document.getElementById('camMsg'); msg.textContent='正在開啟相機……';
   try{ await CAM.start(); msg.textContent=''; }
   catch(e){ msg.textContent='相機沒有開啟，將改用插畫背景繼續。'; await new Promise(r=>setTimeout(r,1200)); }
   keepAwake();
+  setTimeout(syncFsBtn,300); window.__showSnd();
   document.getElementById('camBtn').hidden=false; CAM.sync();
   document.getElementById('cover').style.display = 'none';
   buildHud();
