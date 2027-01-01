@@ -19,6 +19,26 @@ window.NSM_EDIT = {
     finaleBgm: null,        // 終章車票畫面的背景音，例如 'ending.mp3'；null = 不播
   },
 
+  /* ── GPS 到站提示（站點卡上顯示「距離第 N 站約 X 公尺・方向」，不會擋住體驗）
+     座標取得：現場手機開網址加 ?dev → 站到該站位置 → 站點卡上按「把目前位置記為第 N 站」→ 把顯示的那行抄到下面。
+     也可以用 Google 地圖：在站點位置長按 → 上方出現「23.47…, 120.44…」，前面是 lat、後面是 lng。 ── */
+  gps: {
+    enabled: true,          // false = 不用 GPS
+    radius: 12,             // 離站點幾公尺內算「已到站」　原本 12
+    accuracyAllowance: 8,   // GPS 不準時最多再放寬幾公尺　原本 8
+    weakAccuracy: 30,       // 誤差超過幾公尺就提醒「訊號不穩」　原本 30
+    showAccuracy: false,    // true = 一直顯示 GPS 誤差
+    useCompass: true,       // true = 用手機指南針顯示「右前方」這類相對方向（iPhone 會多問一次權限）；false = 只顯示「往東北方」
+    stations: {             // 六個站點的座標（null = 還沒設定，站點卡就不顯示 GPS）
+      1: {lat: null, lng: null},   // 正立面西側前（站外）
+      2: {lat: null, lng: null},   // 正立面西側前，往東幾步
+      3: {lat: null, lng: null},   // 正門入口前
+      4: {lat: null, lng: null},   // 東北區域西側
+      5: {lat: null, lng: null},   // 東北區域北側（近站體）
+      6: {lat: null, lng: null},   // 東北區域南側
+    },
+  },
+
   /* ── 文字 ── */
   text: {
     saySpeed: 42,           // 對白打字速度：每個字幾毫秒（越小越快；0 幾乎瞬間）　原本 42

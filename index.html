@@ -621,6 +621,12 @@
   .snd-btn{position:absolute;z-index:10;top:calc(62px + env(safe-area-inset-top,0px));left:max(18px,env(safe-area-inset-left,0px));
     font-family:'Noto Sans TC',sans-serif;font-size:12px;letter-spacing:.05em;background:rgba(20,24,29,.6);color:var(--ink-dim);
     border:1px solid rgba(233,226,210,.25);padding:9px 12px;border-radius:2px;cursor:pointer;}
+  .sc-gps{margin-top:8px;font-size:13px;color:var(--ink);line-height:1.7;border-top:1px dashed rgba(201,138,62,.35);padding-top:8px;}
+  .sc-gps b{color:var(--amber);} .sc-gps b.ok{color:#9fe0a8;}
+  .sc-gps small{display:block;color:var(--ink-dim);font-size:11.5px;}
+  .gps-arrow{display:inline-block;font-style:normal;font-weight:700;font-size:16px;color:var(--amber);margin-right:6px;transition:transform .3s;}
+  .gps-rec{display:block;margin-top:6px;font-family:'Noto Sans TC',sans-serif;font-size:12px;background:none;border:1px dashed #9fe0c8;color:#9fe0c8;padding:6px 10px;cursor:pointer;}
+  .gps-saved{display:block;margin-top:4px;font-size:11.5px;color:#9fe0c8;word-break:break-all;}
   .dev-tag{position:absolute;z-index:11;left:max(10px,env(safe-area-inset-left,0px));bottom:calc(8px + env(safe-area-inset-bottom,0px));
     font-family:'Noto Sans TC',sans-serif;font-size:11px;color:#9fe0c8;background:rgba(0,0,0,.7);padding:4px 8px;border:1px dashed #9fe0c8;pointer-events:none;}
 </style>
@@ -1304,13 +1310,59 @@ function mapSVG(n){
     <text x="1320" y="626" text-anchor="end" font-size="18" fill="#6f6a5e" font-family="Noto Sans TC,sans-serif">示意圖，非比例</text>
   </svg>`;
 }
+
+/* ============ GPS 到站提示（只提示距離與方向，不會擋住體驗） ============ */
+const GPS=(function(){
+  const C=EDIT.gps||{}; const on=C.enabled!==false;
+  let pos=null, watch=null, heading=null, target=0, el=null, lastR=0;
+  function coords(n){ try{ const o=JSON.parse(localStorage.getItem('nsm_gps_'+n)||'null'); if(o&&o.lat) return o; }catch(e){}
+    const x=(C.stations||{})[n]; return (x&&x.lat&&x.lng)?x:null; }
+  function dist(a,b){ const R=6371000,t=Math.PI/180, dLa=(b.lat-a.lat)*t, dLo=(b.lng-a.lng)*t;
+    const x=Math.sin(dLa/2)**2+Math.cos(a.lat*t)*Math.cos(b.lat*t)*Math.sin(dLo/2)**2; return 2*R*Math.asin(Math.sqrt(x)); }
+  function bearing(a,b){ const t=Math.PI/180, y=Math.sin((b.lng-a.lng)*t)*Math.cos(b.lat*t),
+    x=Math.cos(a.lat*t)*Math.sin(b.lat*t)-Math.sin(a.lat*t)*Math.cos(b.lat*t)*Math.cos((b.lng-a.lng)*t); return (Math.atan2(y,x)/t+360)%360; }
+  const ABS=['北','東北','東','東南','南','西南','西','西北'], REL=['正前方','右前方','右邊','右後方','後方','左後方','左邊','左前方'];
+  function onOri(e){ let h=null; if(e.webkitCompassHeading!=null) h=e.webkitCompassHeading; else if(e.absolute&&e.alpha!=null) h=360-e.alpha;
+    if(h!=null){ heading=h; const n=Date.now(); if(n-lastR>300){ lastR=n; render(); } } }
+  function start(){ if(!on||!navigator.geolocation||watch!==null) return;
+    watch=navigator.geolocation.watchPosition(p=>{ pos={lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy}; render(); },
+      err=>{ if(!pos||pos.err) { pos={err:err.code}; render(); } }, {enableHighAccuracy:true,maximumAge:2000,timeout:20000});
+    if(C.useCompass===false) return;
+    try{ if(window.DeviceOrientationEvent&&typeof DeviceOrientationEvent.requestPermission==='function'){
+        DeviceOrientationEvent.requestPermission().then(st=>{ if(st==='granted') window.addEventListener('deviceorientation',onOri); }).catch(()=>{}); }
+      else { window.addEventListener('deviceorientationabsolute',onOri); window.addEventListener('deviceorientation',onOri); } }catch(e){} }
+  function show(n,host){ target=n; el=host; render(); }
+  function hide(){ target=0; el=null; }
+  function render(){ if(!el||!target) return; if(!on){ el.hidden=true; return; }
+    const t=coords(target); let h='';
+    if(!t){ h=DEV?`GPS：第 ${target} 站還沒有座標（在 edit.js 的 gps.stations 填，或在現場按下方按鈕記錄）`:''; }
+    else if(!pos){ h='GPS：定位中……'; }
+    else if(pos.err){ h=pos.err===1?'GPS：沒有允許定位，請依地圖與說明走到站點。':'GPS：暫時抓不到位置，請依地圖與說明走到站點。'; }
+    else { const dd=dist(pos,t), acc=Math.round(pos.acc), r=(C.radius==null?12:C.radius)+Math.min(acc,C.accuracyAllowance==null?8:C.accuracyAllowance);
+      if(dd<=r){ h=`<b class="ok">✓ 已到第 ${target} 站附近</b>`; }
+      else { const b=bearing(pos,t);
+        if(heading!=null){ const rel=((b-heading)+360)%360; h=`<i class="gps-arrow" style="transform:rotate(${rel.toFixed(0)}deg)">↑</i>距離第 ${target} 站約 <b>${Math.round(dd)}</b> 公尺・在你的${REL[Math.round(rel/45)%8]}`; }
+        else h=`距離第 ${target} 站約 <b>${Math.round(dd)}</b> 公尺・往${ABS[Math.round(b/45)%8]}方`; }
+      if(acc>(C.weakAccuracy==null?30:C.weakAccuracy)) h+=`<small>GPS 訊號不穩（誤差約 ±${acc} 公尺），請以地圖為準</small>`;
+      else if(C.showAccuracy) h+=`<small>GPS 誤差約 ±${acc} 公尺</small>`; }
+    if(DEV){ const mine=coords(target); h+=`<button class="gps-rec" type="button">把目前位置記為第 ${target} 站</button>`+(mine?`<span class="gps-saved">第 ${target} 站：lat: ${mine.lat}, lng: ${mine.lng}</span>`:''); }
+    el.innerHTML=h; el.hidden=!h;
+    const btn=el.querySelector('.gps-rec'); if(btn) btn.onclick=e=>{ e.stopPropagation();
+      if(!pos||pos.err){ btn.textContent='還沒有定位，請等一下再按'; return; }
+      const rec={lat:+pos.lat.toFixed(6),lng:+pos.lng.toFixed(6)}; try{ localStorage.setItem('nsm_gps_'+target,JSON.stringify(rec)); }catch(err){}
+      render(); const sv=el.querySelector('.gps-saved'); if(sv) sv.textContent=`已記錄（誤差 ±${Math.round(pos.acc)} 公尺）→ 抄到 edit.js：${target}:{lat:${rec.lat}, lng:${rec.lng}},`; };
+  }
+  function exportAll(){ const o={}; for(let n=1;n<=6;n++){ const c=coords(n); if(c) o[n]=c; } return o; }
+  return { start, show, hide, exportAll };
+})();
+
 let lastStation = 0;
 function stationCardFor(act){
   const card=document.getElementById('stationCard'); const n=ACT_STATION[act.id];
-  if(!n || n===lastStation){ card.hidden=true; document.getElementById('boardContinue').textContent='點擊繼續'; return; }
+  if(!n || n===lastStation){ card.hidden=true; GPS.hide(); document.getElementById('boardContinue').textContent='點擊繼續'; return; }
   lastStation=n; const st=STATIONS[n];
-  card.innerHTML=`<div class="sc-head"><span class="sc-num">${n}</span><span class="sc-title">${n===1?'第一站':'請走到第 '+n+' 站'}｜${st.name}</span></div>${mapSVG(n)}<p class="sc-tip">${st.tip}</p>`;
-  card.hidden=false; document.getElementById('boardContinue').textContent='到了之後，點畫面開始';
+  card.innerHTML=`<div class="sc-head"><span class="sc-num">${n}</span><span class="sc-title">${n===1?'第一站':'請走到第 '+n+' 站'}｜${st.name}</span></div>${mapSVG(n)}<p class="sc-tip">${st.tip}</p><div class="sc-gps" id="scGps" hidden></div>`;
+  card.hidden=false; GPS.show(n, document.getElementById('scGps')); document.getElementById('boardContinue').textContent='到了之後，點畫面開始';
 }
 
 /* ============ ENGINE ============ */
@@ -1349,7 +1401,7 @@ function showBoard(act){
   boardEl.scrollTop = 0;
   boardEl.classList.add('show');
 }
-function hideBoard(){ boardEl.classList.remove('show'); }
+function hideBoard(){ boardEl.classList.remove('show'); GPS.hide(); }
 
 function renderBeat(){
   const act = ACTS[actIdx];
@@ -1606,7 +1658,7 @@ function buildFog(){
 
 /* ============ BOOT ============ */
 document.getElementById('startBtn').addEventListener('click', async ()=>{
-  goFullscreen(); AUDIO.unlock(); preloadAct(ACTS[0]);
+  goFullscreen(); AUDIO.unlock(); GPS.start(); preloadAct(ACTS[0]);
   const sb=document.getElementById('startBtn'); if(sb.disabled) return; sb.disabled=true;
   const msg=document.getElementById('camMsg'); msg.textContent='正在開啟相機……';
   try{ await CAM.start(); msg.textContent=''; }
